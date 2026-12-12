@@ -1,0 +1,46 @@
+{
+  "company": "Sample Commercial Bank A.S.",
+  "accent_color": "#0b4f6c",
+  "highlight_bg": "#f0f9ff",
+  "highlight_border": "#bae6fd",
+  "periods": {
+    "yoy_prior": "2025/Q2",
+    "qoq_prior": "2026/Q1",
+    "current": "2026/Q2"
+  },
+  "source": "Synthetic Banking Benchmark",
+  "footnote": "*All figures in billion TRY.",
+  "rows": [
+    {
+      "label": "Interest Income",
+      "yoy_prior": 163.73,
+      "qoq_prior": 171.46,
+      "current": 196.76
+    },
+    {
+      "label": "Net Interest Income",
+      "yoy_prior": 20.32,
+      "qoq_prior": 43.09,
+      "current": 44.94
+    },
+    {
+      "label": "Net Fee & Commission Income",
+      "yoy_prior": 27.22,
+      "qoq_prior": 32.40,
+      "current": 36.70
+    },
+    {
+      "label": "Operating Profit",
+      "yoy_prior": 18.40,
+      "qoq_prior": 24.15,
+      "current": 26.80
+    },
+    {
+      "label": "Net Profit",
+      "yoy_prior": 14.10,
+      "qoq_prior": 18.90,
+      "current": 21.05,
+      "highlight_row": true
+    }
+  ]
+}

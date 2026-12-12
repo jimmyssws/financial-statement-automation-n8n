@@ -1,0 +1,238 @@
+{
+  "name": "Finansal Tablo v2 (Optimize)",
+  "description": null,
+  "active": false,
+  "isArchived": true,
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Bilanco Inceleme",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "file",
+              "fieldType": "file"
+            },
+            {
+              "fieldLabel": "Odaklar"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        64,
+        -80
+      ],
+      "id": "ceb6f103-a2f2-4cab-bd62-2d2608dd1757",
+      "name": "PDF Yukle"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first();\nconst odaklar = item.json.Odaklar || item.json.odaklar || '';\nconst results = [];\n\nif (item.binary) {\n  for (const [key, binValue] of Object.entries(item.binary)) {\n    results.push({\n      json: { odaklar, pdfKey: key },\n      binary: { data: binValue }\n    });\n  }\n}\n\nreturn results.length > 0 ? results : [{ json: { odaklar } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        272,
+        -80
+      ],
+      "id": "e1a611df-a36f-4949-bb77-93bfcdde95da",
+      "name": "PDF Ayir"
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        464,
+        -80
+      ],
+      "id": "d6f13dec-17ad-4209-9c94-f3b954793886",
+      "name": "PDF Metin Cikar"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nlet combinedText = '';\nlet odaklar = '';\n\nitems.forEach((item, i) => {\n  odaklar = odaklar || item.json.odaklar || '';\n  const text = item.json.text || item.json.data || '';\n  combinedText += '\\n\\n=== RAPOR ' + (i + 1) + ' ===\\n' + text;\n});\n\ncombinedText = combinedText.trim();\n\nconst schema = '{\"sirketAdi\":\"SIRKET ADI A.S.\",\"isBanka\":false,\"donemGuncel\":\"2026/2C\",\"donemOnceki\":\"2026/1C\",\"donemGecenYil\":\"2025/2C\",\"birimCarpan\":1000,\"endeksKatsayisi1C\":1.0701,\"endeksKatsayisiGecenYil\":1.3211,\"guncel\":{\"hasilat\":null,\"brut_kar\":null,\"esas_faaliyet_kari\":null,\"donem_kari_net\":null,\"toplam_finansal_borc\":null,\"nakit_ve_benzerleri\":null,\"holding_net_nakit\":null,\"faiz_gelirleri\":null,\"net_faiz_geliri\":null,\"net_ucret_komisyon\":null,\"faaliyet_brut_kari\":null,\"toplam_krediler\":null,\"toplam_mevduat\":null},\"onceki\":{...},\"gecenYil\":{...}}';\n\nconst fullPrompt = 'GOREV: Finansal raporlardan verileri cikar, SADECE JSON dondur.\\n\\nRAPOR METINLERI:\\n' + combinedText + '\\n\\nKURALLAR:\\n1. isBanka: Banka sirketi true, digerleri false\\n2. Donemler:\\n   - guncel = 2026/2C (Nisan-Haziran 2026, tekil 3 aylik)\\n   - onceki = 2026/1C (Ocak-Mart 2026)\\n   - gecenYil = 2025/2C (Nisan-Haziran 2025, 3 aylik)\\n   NOT: onceki yoksa 6 aylik toplamdan guncel cikar\\n3. BANKA (isBanka=true): faiz_gelirleri, net_faiz_geliri, net_ucret_komisyon, faaliyet_brut_kari, donem_kari_net, toplam_krediler, toplam_mevduat\\n4. SANAYI (isBanka=false): hasilat, brut_kar, esas_faaliyet_kari, donem_kari_net, toplam_finansal_borc, nakit_ve_benzerleri, holding_net_nakit\\n5. birimCarpan: Bin TL=1000, Milyon TL=1000000\\n6. Sayilar ham number\\n\\nSADECE JSON DONDUR:\\n' + schema;\n\nreturn [{ json: { fullPrompt } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        -80
+      ],
+      "id": "e3d11cea-dfb0-4850-943e-0de47544ffb1",
+      "name": "Prompt Hazirla"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.fullPrompt }}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        864,
+        -80
+      ],
+      "id": "eaa32f4e-b729-4362-b57c-2d8e10a20a45",
+      "name": "AI Agent",
+      "retryOnFail": true,
+      "waitBetweenTries": 3000,
+      "maxTries": 2
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.6-flash",
+        "options": {
+          "temperature": 0
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        864,
+        128
+      ],
+      "id": "7980cdf5-e491-4ed6-842c-f6662b1bc31a",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "<YOUR_CREDENTIAL_ID>",
+          "name": "<YOUR_GOOGLEPALMAPI_CREDENTIAL>"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// SVG FINANSAL TABLO OLUSTURUCU v2 (BUG FIX: vBorcGun)\n\nconst inputItem = $input.first();\nlet raw = '';\n\nif (inputItem && inputItem.json) {\n  raw = inputItem.json.rawAiText ||\n        inputItem.json.output ||\n        inputItem.json.text ||\n        inputItem.json.multipartBody ||\n        JSON.stringify(inputItem.json);\n}\n\nlet cleaned = String(raw)\n  .replace(/<[^>]+>/g, ' ')\n  .replace(/\\\\\"/g, '\"')\n  .replace(/&quot;/g, '\"')\n  .replace(/&amp;/g, '&')\n  .replace(/```json/gi, '')\n  .replace(/```/g, '');\n\nfunction extractJsonBlock(text) {\n  let firstBrace = text.indexOf('{');\n  let lastBrace = text.lastIndexOf('}');\n  if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {\n    let sub = text.substring(firstBrace, lastBrace + 1);\n    try { return JSON.parse(sub); } catch (e) {\n      let match = text.match(/\\{[\\s\\S]*\\}/);\n      if (match) { try { return JSON.parse(match[0]); } catch (err) {} }\n    }\n  }\n  return null;\n}\n\nlet d = extractJsonBlock(cleaned);\nif (!d && inputItem && inputItem.json && inputItem.json.guncel) d = inputItem.json;\nif (!d || !d.guncel) throw new Error('Finansal JSON bulunamadi.');\n\nconst sirketAdi = (d.sirketAdi || 'SIRKET').toUpperCase();\nconst carpan = (d.birimCarpan != null && d.birimCarpan > 0) ? Number(d.birimCarpan) : 1000;\nconst ENDEKS_1C = (d.endeksKatsayisi1C && d.endeksKatsayisi1C > 0) ? Number(d.endeksKatsayisi1C) : 1.07014;\nconst ENDEKS_GECEN_YIL = (d.endeksKatsayisiGecenYil && d.endeksKatsayisiGecenYil > 0) ? Number(d.endeksKatsayisiGecenYil) : 1.32113;\n\nconst g = d.guncel || {};\nconst o = d.onceki || {};\nconst y = d.gecenYil || {};\n\nconst isBanka = Boolean(d.isBanka || d.is_banka || sirketAdi.includes('BANKA') || sirketAdi.includes('BANK A.S') || sirketAdi.includes('BANKASI'));\nconst hasBankDetailedKeys = Boolean(g.net_faiz_geliri !== undefined || g.toplam_mevduat !== undefined || g.toplam_krediler !== undefined);\n\nfunction getVal(obj, keys) {\n  if (!obj) return null;\n  for (let k of keys) {\n    if (obj[k] !== undefined && obj[k] !== null && obj[k] !== '') {\n      let v = obj[k];\n      if (typeof v === 'number') return v;\n      let clean = String(v).replace(/\\s/g, '').replace(/TL|USD|EUR|mn|milyon|milyar/gi, '').trim();\n      if (clean.includes(',') && clean.includes('.')) { clean = clean.replace(/\\./g, '').replace(',', '.'); }\n      else if (clean.includes(',')) { clean = clean.replace(',', '.'); }\n      let num = parseFloat(clean);\n      if (!isNaN(num)) return num;\n    }\n  }\n  return null;\n}\n\nfunction fmt(num) {\n  if (num === null || num === undefined || isNaN(num)) return '-';\n  return (num / 1000000000.0).toFixed(2).replace('.', ',');\n}\n\nfunction degisim(eski, yeni, netKarCheck = false) {\n  if (eski === null || yeni === null || eski === undefined || yeni === undefined || eski === 0) return { text: '-', color: '#64748b' };\n  if (netKarCheck && Math.abs(eski) < 1000000000 && Math.abs(yeni - eski) > 10000000000) return { text: '-', color: '#64748b' };\n  const diff = ((yeni - eski) / Math.abs(eski)) * 100;\n  if (Math.abs(diff) > 999.99) return { text: diff >= 0 ? '>+%1000' : '>-%1000', color: diff < 0 ? '#d32f2f' : '#00875a' };\n  const text = diff >= 0 ? '+%' + diff.toFixed(2).replace('.', ',') : '-%' + Math.abs(diff).toFixed(2).replace('.', ',');\n  return { text, color: diff < 0 ? '#d32f2f' : '#00875a' };\n}\n\nlet rows = [];\nlet footerNote = '*Tum tutarlar milyar TL cinsinden, TMS 29 reel verilerdir.';\nlet svgHeight = 410;\n\nif (isBanka && hasBankDetailedKeys) {\n  svgHeight = 490;\n  footerNote = '*Tum tutarlar milyar TL cinsindendir. 1C gelir tablosu verileri ceyreklik enflasyonla endekslenmiştir.';\n  const kalemler = [\n    { keys: ['faiz_gelirleri', 'hasilat'], name: 'Faiz Gelirleri', isBalance: false, isBold: false },\n    { keys: ['net_faiz_geliri'], name: 'Net Faiz Geliri', isBalance: false, isBold: false },\n    { keys: ['net_ucret_komisyon'], name: 'Net Ucret ve Komisyon', isBalance: false, isBold: false },\n    { keys: ['faaliyet_brut_kari', 'brut_kar'], name: 'Faaliyet Brut Kari', isBalance: false, isBold: false },\n    { keys: ['donem_kari_net', 'net_kar'], name: 'Konsolide Net Kar / Zarar', isBalance: false, isBold: true },\n    { keys: ['toplam_krediler'], name: 'Toplam Krediler (Bilanco)', isBalance: true, isBold: true },\n    { keys: ['toplam_mevduat'], name: 'Toplam Mevduat (Bilanco)', isBalance: true, isBold: true }\n  ];\n  rows = kalemler.map((item, idx) => {\n    const rawG = getVal(g, item.keys), rawO = getVal(o, item.keys), rawY = getVal(y, item.keys);\n    const vGun = rawG !== null ? rawG * carpan : null;\n    const vOnce = rawO !== null ? rawO * carpan * (item.isBalance ? 1.0 : ENDEKS_1C) : null;\n    const vGecen = rawY !== null ? rawY * carpan : null;\n    const dY = degisim(vGecen, vGun, false), dC = degisim(vOnce, vGun, item.name.includes('Net Kar'));\n    return { kalem: item.name, gecenYil: fmt(vGecen), onceki: fmt(vOnce), guncel: fmt(vGun), degisimCeyreklik: dC.text, colorCeyreklik: dC.color, degisimYillik: dY.text, colorYillik: dY.color, bg: item.isBalance ? '#f8fafc' : (idx % 2 === 1 ? '#fafafa' : '#ffffff'), isBold: item.isBold };\n  });\n} else {\n  const varMi = (v) => v !== null && v !== undefined;\n  function hesaplaSanayi(obj, eG, eB) {\n    if (!obj) return null;\n    const hasilat = varMi(obj.hasilat) ? obj.hasilat * carpan * eG : null;\n    const brutKar = varMi(obj.brut_kar) ? obj.brut_kar * carpan * eG : null;\n    const ebit = varMi(obj.esas_faaliyet_kari) ? obj.esas_faaliyet_kari * carpan * eG : null;\n    const netKar = varMi(obj.donem_kari_net) ? obj.donem_kari_net * carpan * eG : null;\n    let netBorc = null, isHolding = false;\n    if (varMi(obj.holding_net_nakit)) { isHolding = true; netBorc = obj.holding_net_nakit * carpan * eB; }\n    else if (varMi(obj.toplam_finansal_borc) && varMi(obj.nakit_ve_benzerleri)) { netBorc = (obj.toplam_finansal_borc - obj.nakit_ve_benzerleri) * carpan * eB; }\n    return { hasilat, brutKar, ebit, netKar, netBorc, isHolding };\n  }\n  const guncel = hesaplaSanayi(g, 1.0, 1.0);\n  const onceki = hesaplaSanayi(o, ENDEKS_1C, ENDEKS_1C);\n  const gecenYil = hesaplaSanayi(y, 1.0, ENDEKS_GECEN_YIL);\n  const isHolding = (guncel && guncel.isHolding) || sirketAdi.includes('HOLDING');\n  const labelNetKar = isHolding ? 'Ana Ortaklik Net Kari' : 'Net Kar / Zarar';\n  const labelBorc = isHolding ? 'Solo Net Nakit (Holding)' : 'Net Borc';\n  const kalemler = [\n    { key: 'hasilat', name: 'Hasilat (Net Satislar)' },\n    { key: 'brutKar', name: 'Brut Kar' },\n    { key: 'ebit', name: 'Esas Faaliyet Kari' },\n    { key: 'netKar', name: labelNetKar }\n  ];\n  rows = kalemler.map((item, idx) => {\n    const vGecen = gecenYil ? gecenYil[item.key] : null;\n    const vOnce = onceki ? onceki[item.key] : null;\n    const vGun = guncel ? guncel[item.key] : null;\n    const dY = degisim(vGecen, vGun, false), dC = degisim(vOnce, vGun, item.key === 'netKar');\n    return { kalem: item.name, gecenYil: fmt(vGecen), onceki: fmt(vOnce), guncel: fmt(vGun), degisimCeyreklik: dC.text, colorCeyreklik: dC.color, degisimYillik: dY.text, colorYillik: dY.color, bg: idx % 2 === 1 ? '#fafafa' : '#ffffff', isBold: false };\n  });\n  // Net Borc - BUG FIX: vBorcGun kullaniliyor (eskiden vGun'du - undefined)\n  const vBorcGecen = gecenYil ? gecenYil.netBorc : null;\n  const vBorcOnce = onceki ? onceki.netBorc : null;\n  const vBorcGun = guncel ? guncel.netBorc : null;\n  const dBY = degisim(vBorcGecen, vBorcGun, false), dBC = degisim(vBorcOnce, vBorcGun, false);\n  let cY = dBY.color, cC = dBC.color;\n  if (!isHolding) {\n    if (dBY.text.startsWith('+')) cY = '#d32f2f';\n    if (dBY.text.startsWith('-')) cY = '#00875a';\n    if (dBC.text.startsWith('+')) cC = '#d32f2f';\n    if (dBC.text.startsWith('-')) cC = '#00875a';\n  }\n  rows.push({ kalem: labelBorc, gecenYil: fmt(vBorcGecen), onceki: fmt(vBorcOnce), guncel: fmt(vBorcGun), degisimCeyreklik: dBC.text, colorCeyreklik: cC, degisimYillik: dBY.text, colorYillik: cY, bg: '#f8fafc', isBold: true });\n}\n\nconst rowsHtml = rows.map(r => `<tr style=\"border-bottom:1px solid #f1f5f9;background-color:${r.bg};${r.isBold ? 'font-weight:700;border-top:1px solid #cbd5e1;' : ''}\"><td style=\"padding:10px 18px;font-weight:700;color:#0f172a;\">${r.kalem}</td><td style=\"padding:10px 14px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;color:#475569;\">${r.gecenYil}</td><td style=\"padding:10px 14px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;color:#475569;\">${r.onceki}</td><td style=\"padding:10px 14px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:800;color:#c8102e;background-color:#fff1f2;border-left:1px solid #fecdd3;border-right:1px solid #fecdd3;\">${r.guncel}</td><td style=\"padding:10px 14px;text-align:right;white-space:nowrap;color:${r.colorCeyreklik};font-weight:800;font-variant-numeric:tabular-nums;\">${r.degisimCeyreklik}</td><td style=\"padding:10px 18px;text-align:right;white-space:nowrap;color:${r.colorYillik};font-weight:800;font-variant-numeric:tabular-nums;\">${r.degisimYillik}</td></tr>`).join('');\n\nconst html = `<div style=\"width:1020px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;background:#ffffff;box-sizing:border-box;\"><div style=\"background-color:#c8102e;color:#ffffff;padding:15px 24px;\"><span style=\"font-weight:800;font-size:17px;letter-spacing:0.5px;text-transform:uppercase;\">${sirketAdi}</span></div><table style=\"width:100%;border-collapse:collapse;text-align:left;font-size:13.5px;color:#1e293b;table-layout:fixed;\"><thead><tr style=\"background-color:#ffffff;border-bottom:2px solid #edf2f7;font-size:11px;font-weight:700;color:#64748b;letter-spacing:0.5px;\"><th style=\"width:28%;padding:12px 18px;\">FINANSAL KALEM</th><th style=\"width:12%;padding:12px 14px;text-align:right;white-space:nowrap;\">${d.donemGecenYil || '2025/2C'}</th><th style=\"width:12%;padding:12px 14px;text-align:right;white-space:nowrap;\">${d.donemOnceki || '2026/1C'}</th><th style=\"width:16%;padding:12px 14px;text-align:right;white-space:nowrap;background-color:#fff1f2;color:#c8102e;font-weight:800;border-left:1px solid #fecdd3;border-right:1px solid #fecdd3;\">${d.donemGuncel || '2026/2C'} (GUNCEL)</th><th style=\"width:16%;padding:12px 14px;text-align:right;white-space:nowrap;\">CEYREKLIK DEGISIM (%)</th><th style=\"width:16%;padding:12px 18px;text-align:right;white-space:nowrap;\">YILLIK DEGISIM (%)</th></tr></thead><tbody>${rowsHtml}</tbody></table><div style=\"background-color:#ffffff;padding:10px 24px;border-top:1px solid #f1f5f9;font-size:10.5px;color:#94a3b8;display:flex;justify-content:space-between;\"><span>Kaynak: KAP / Finansal Raporlar</span><span>${footerNote}</span></div></div>`;\n\nconst svg = `<svg width=\"1020\" height=\"${svgHeight}\" viewBox=\"0 0 1020 ${svgHeight}\" xmlns=\"http://www.w3.org/2000/svg\"><foreignObject width=\"100%\" height=\"100%\"><div xmlns=\"http://www.w3.org/1999/xhtml\">${html}</div></foreignObject></svg>`;\nconst binaryData = Buffer.from(svg).toString('base64');\nconst fileName = sirketAdi.toLowerCase().replace(/[^a-z0-9]/g, '_') + '_mali_tablo.svg';\n\nreturn [{ json: { status: 'success', sirket: sirketAdi, isBanka, fileName }, binary: { image: { data: binaryData, mimeType: 'image/svg+xml', fileName, fileExtension: 'svg' } } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        -80
+      ],
+      "id": "1697f0d0-0e90-467f-849d-e347965eab97",
+      "name": "SVG Tablo Olustur"
+    },
+    {
+      "parameters": {
+        "fromEmail": "recipient@example.com",
+        "toEmail": "recipient@example.com",
+        "subject": "={{ 'Finansal Tablo: ' + $json.sirket }}",
+        "emailFormat": "text",
+        "text": "Finansal tablo olusturuldu. SVG dosyasi ekte.",
+        "options": {
+          "fileAttachments": "image"
+        }
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1424,
+        -80
+      ],
+      "id": "4477a399-78c9-435a-89e1-482ddc7c5bae",
+      "name": "E-posta Gonder",
+      "credentials": {
+        "smtp": {
+          "id": "<YOUR_CREDENTIAL_ID>",
+          "name": "<YOUR_SMTP_CREDENTIAL>"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "PDF Yukle": {
+      "main": [
+        [
+          {
+            "node": "PDF Ayir",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PDF Ayir": {
+      "main": [
+        [
+          {
+            "node": "PDF Metin Cikar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PDF Metin Cikar": {
+      "main": [
+        [
+          {
+            "node": "Prompt Hazirla",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prompt Hazirla": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "SVG Tablo Olustur",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SVG Tablo Olustur": {
+      "main": [
+        [
+          {
+            "node": "E-posta Gonder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "staticData": null,
+  "meta": null
+}

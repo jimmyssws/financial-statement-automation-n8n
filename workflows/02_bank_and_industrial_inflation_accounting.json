@@ -1,0 +1,216 @@
+{
+  "name": "kısa pdf tablo (enf) - banka ve sanayi uyumlu",
+  "description": null,
+  "active": false,
+  "isArchived": true,
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Bilanço İnceleme",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "file",
+              "fieldType": "file"
+            },
+            {
+              "fieldLabel": "Odaklar"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        -352,
+        352
+      ],
+      "id": "af9f42ae-c93e-4f86-951b-01ac010ab280",
+      "name": "On form submission"
+    },
+    {
+      "parameters": {
+        "fromEmail": "recipient@example.com",
+        "toEmail": "recipient@example.com",
+        "subject": "bilanco haber (docx)",
+        "emailFormat": "text",
+        "text": "Bilanço özet haber",
+        "options": {
+          "fileAttachments": "image"
+        }
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        640,
+        352
+      ],
+      "id": "7728d803-095f-4b93-9e8c-72c938b1507b",
+      "name": "Send an Email",
+      "credentials": {
+        "smtp": {
+          "id": "<YOUR_CREDENTIAL_ID>",
+          "name": "<YOUR_SMTP_CREDENTIAL>"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "function extractText(obj) {\n  if (!obj) return \"\";\n  if (typeof obj === \"string\") return obj;\n  if (typeof obj === \"number\") return String(obj);\n  if (Array.isArray(obj)) return obj.map(item => extractText(item)).join(\"\\n\");\n  if (typeof obj === \"object\") {\n    if (obj.text) return obj.text;\n    if (obj.output) return obj.output;\n    if (obj.parts) return obj.parts.map(p => extractText(p)).join(\"\\n\");\n    let result = [];\n    for (let key in obj) {\n      if (key !== \"thoughtSignature\" && key !== \"thought\") {\n        let val = extractText(obj[key]);\n        if (val && val !== \"[object Object]\") result.push(val);\n      }\n    }\n    return result.join(\"\\n\");\n  }\n  return \"\";\n}\n\nconst firstInput = $input.first().json;\nlet rawText = extractText(firstInput);\nif (!rawText || rawText.trim() === \"\") rawText = JSON.stringify(firstInput, null, 2);\n\nlet cleanText = String(rawText).replace(/\\\\n/g, '\\n').replace(/\\\\\"/g, '\"').replace(/^[A-Za-z0-9+/=]{50,}$/gm, '');\n\ncleanText = cleanText.replace(/(\\d{1,3}(?:\\.\\d{3})+|\\d{4,})\\s*(milyon|mn)\\s*(TL|Euro|USD|ABD doları|EUR)?/gi, (match, numberStr, unit, currency) => {\n  let rawNum = parseFloat(numberStr.replace(/\\./g, ''));\n  if (!isNaN(rawNum) && rawNum >= 1000) {\n    let formatted = (rawNum / 1000).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });\n    return `${formatted} milyar${currency ? ' ' + currency : ''}`;\n  }\n  return match;\n});\n\nconst lines = cleanText.split('\\n');\nlet htmlBody = \"\";\nlet inList = false;\nlet tableRows = [];\n\nfor (let line of lines) {\n  let trimmed = line.trim();\n  if (!trimmed || trimmed === '---' || trimmed === 'STOP' || trimmed.includes('thoughtSignature')) continue;\n\n  let formattedLine = trimmed.replace(/\\*\\*(.*?)\\*\\*/g, '<b>$1</b>');\n\n  if (trimmed.startsWith('|') && trimmed.endsWith('|')) {\n    if (inList) { htmlBody += '</ul>'; inList = false; }\n    let cols = formattedLine.split('|').slice(1, -1).map(c => c.trim());\n    let isSeparator = cols.every(c => /^[\\s\\-\\:]+$/.test(c));\n    if (!isSeparator && cols.length >= 3) {\n      tableRows.push(cols);\n    }\n    continue;\n  }\n\n  if (trimmed.startsWith('• ') || trimmed.startsWith('* ') || trimmed.startsWith('- ')) {\n    if (!inList) { \n      htmlBody += '<ul style=\"margin-top: 8px; margin-bottom: 16px; padding-left: 24px;\">'; \n      inList = true; \n    }\n    htmlBody += `<li style=\"margin-bottom: 8px; line-height: 1.6;\">${formattedLine.replace(/^[\\•\\*\\-]\\s*/, '')}</li>`;\n  } else {\n    if (inList) { htmlBody += '</ul>'; inList = false; }\n    if (trimmed.startsWith('# ') || /^\\d+\\.\\s+[A-ZÇĞİÖŞÜ\\s&]+$/.test(trimmed)) {\n      htmlBody += `<h1 style=\"font-size: 16pt; font-weight: bold; border-bottom: 1px solid #ccc; padding-bottom: 6px; margin-top: 24px; margin-bottom: 12px; color: #1a1a1a;\">${formattedLine.replace(/^#\\s*/, '')}</h1>`;\n    } else if (trimmed.startsWith('## ')) {\n      htmlBody += `<h2 style=\"font-size: 13pt; font-weight: bold; margin-top: 18px; margin-bottom: 10px; color: #333;\">${formattedLine.replace('## ', '')}</h2>`;\n    } else {\n      htmlBody += `<p style=\"margin-bottom: 14px; line-height: 1.6; text-align: justify;\">${formattedLine}</p>`;\n    }\n  }\n}\nif (inList) htmlBody += '</ul>';\n\nlet docxTableHtml = \"\";\nif (tableRows.length > 1) {\n  let headers = tableRows[0];\n  let dataRows = tableRows.slice(1);\n  let oldPeriod = headers[1] || \"2025/2Ç\";\n  let newPeriod = headers[2] || \"2026/2Ç\";\n\n  docxTableHtml = `<table style=\"width: 100%; border-collapse: collapse; margin-top: 16px; margin-bottom: 24px; font-size: 11pt; text-align: left; border: 1px solid #ccc;\"><thead><tr style=\"background-color: #f1f3f5;\"><th style=\"border: 1px solid #ccc; padding: 8px 12px;\">${headers[0]}</th><th style=\"border: 1px solid #ccc; padding: 8px 12px; text-align: right;\">${oldPeriod}</th><th style=\"border: 1px solid #ccc; padding: 8px 12px; text-align: right;\">${newPeriod}</th><th style=\"border: 1px solid #ccc; padding: 8px 12px; text-align: right;\">${headers[3] || 'Değişim (%)'}</th></tr></thead><tbody>`;\n\n  dataRows.forEach((row) => {\n    let kalem = row[0] || \"-\";\n    let eskiDeger = row[1] || \"-\";\n    let yeniDeger = row[2] || \"-\";\n    let degisim = row[3] || \"-\";\n\n    let isNetBorc = kalem.toLowerCase().includes(\"borç\") || kalem.toLowerCase().includes(\"borc\");\n    let isPositive = degisim.includes('+') || (!degisim.includes('-') && parseFloat(degisim.replace('%','').replace(',','.')) > 0);\n    let isNegative = degisim.includes('-');\n\n    let changeColor = \"#1e293b\";\n    if (isNetBorc) {\n      changeColor = isPositive ? \"#d32f2f\" : (isNegative ? \"#00875a\" : \"#1e293b\");\n    } else {\n      changeColor = isPositive ? \"#00875a\" : (isNegative ? \"#d32f2f\" : \"#1e293b\");\n    }\n\n    docxTableHtml += `<tr><td style=\"border: 1px solid #ccc; padding: 8px 12px; font-weight: bold;\">${kalem}</td><td style=\"border: 1px solid #ccc; padding: 8px 12px; text-align: right;\">${eskiDeger}</td><td style=\"border: 1px solid #ccc; padding: 8px 12px; text-align: right;\">${yeniDeger}</td><td style=\"border: 1px solid #ccc; padding: 8px 12px; text-align: right; color: ${changeColor}; font-weight: bold;\">${degisim}</td></tr>`;\n  });\n\n  docxTableHtml += `</tbody></table>`;\n  htmlBody += docxTableHtml;\n}\n\nconst htmlContent = `<html><head><meta charset=\"utf-8\"></head><body style=\"font-family: Calibri, sans-serif; font-size: 11.5pt; color: #222; line-height: 1.6;\">${htmlBody}</body></html>`;\nconst boundary = \"n8n_boundary_9876543210\";\nconst metadata = JSON.stringify({\n  name: \"Finansal_Rapor\",\n  mimeType: \"application/vnd.google-apps.document\"\n});\n\nconst body = `--${boundary}\\r\\n` +\n             `Content-Type: application/json; charset=UTF-8\\r\\n\\r\\n` +\n             `${metadata}\\r\\n` +\n             `--${boundary}\\r\\n` +\n             `Content-Type: text/html; charset=UTF-8\\r\\n\\r\\n` +\n             `${htmlContent}\\r\\n` +\n             `--${boundary}--\\r\\n`;\n\nreturn [{\n  json: {\n    boundary: boundary,\n    multipartBody: body,\n    rawAiText: rawText\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        288,
+        32
+      ],
+      "id": "7bad623c-3d00-4cc8-b30d-ab01463482ec",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Tüm gelen PDF'leri ana 'data' ikilisine ve ek dosyalara bağla\nconst items = $input.all();\nlet mergedBinary = {};\n\nitems.forEach((item, index) => {\n  if (item.binary) {\n    for (const key of Object.keys(item.binary)) {\n      if (index === 0 && !mergedBinary['data']) {\n        mergedBinary['data'] = item.binary[key];\n      }\n      mergedBinary[`data_${index}`] = item.binary[key];\n    }\n  }\n});\n\nreturn [{\n  json: { total_files: items.length },\n  binary: mergedBinary\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -176,
+        128
+      ],
+      "id": "f7818611-e168-4163-9cbd-dfa555f3092b",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=GÖREV: Sana verilen finansal rapordan (PDF) şirketin gerçek adını, kapak ve tablolardaki gerçek tarihleri ve finansal verileri oku. SADECE JSON formatında çıktı ver.\n\n1. TARİH VE DÖNEM TESPİT KURALLARI:\n   PDF'in kapağında ve bilanço/gelir tablosu başlığındaki tarihi oku:\n   - 31 Mart XXXX ise -> donemGuncel: \"XXXX/1Ç\", donemCeyrek: \"1Ç\", donemGecenYil: \"XXXX-1/1Ç\"\n   - 30 Haziran XXXX ise -> donemGuncel: \"XXXX/2Ç\", donemCeyrek: \"2Ç\", donemOnceki: \"XXXX/1Ç\", donemGecenYil: \"XXXX-1/2Ç\"\n   - 30 Eylül XXXX ise -> donemGuncel: \"XXXX/3Ç\", donemCeyrek: \"3Ç\", donemOnceki: \"XXXX/2Ç\", donemGecenYil: \"XXXX-1/3Ç\"\n   - 31 Aralık XXXX ise -> donemGuncel: \"XXXX/YILLIK\", donemCeyrek: \"4Ç\", donemGecenYil: \"XXXX-1/YILLIK\"\n\n2. ŞİRKET TÜRÜ TESPİTİ (sirketTuru):\n   - Banka ise -> \"BANKA\"\n   - Gayrimenkul Yatırım Ortaklığı (GYO) ise -> \"GYO\"\n   - Holding ise -> \"HOLDING\"\n   - Diğer sanayi, ticaret, hizmet vb. -> \"SANAYI\"\n\n3. VERİ ÇIKARMA KURALLARI:\n   - 'guncel': PDF'teki cari döneme ait 3 aylık tekil çeyrek verisi (veya bilanço cari dönem).\n   - 'gecenYil': PDF'teki karşılaştırmalı geçen yılın aynı 3 aylık çeyrek verisi.\n   - 'oncekiCeyrek': 2Ç ve 3Ç raporlarında bir önceki çeyreğin 3 aylık verisi. (Eğer 1Ç ise null bırak).\n\n   A) BANKALAR İÇİN:\n      - 'faiz_gelirleri': Faiz Gelirleri toplamı\n      - 'net_faiz_geliri': Net Faiz Geliri\n      - 'net_ucret_komisyon': Net Ücret ve Komisyon Gelirleri\n      - 'faaliyet_brut_kari': Faaliyet Brüt Kârı\n      - 'donem_kari_net': Dönem Net Kârı\n      - 'toplam_krediler': Krediler toplamı (Bilanço)\n      - 'toplam_mevduat': Mevduat toplamı (Bilanço)\n\n   B) SANAYİ / GYO / HOLDİNG İÇİN:\n      - 'hasilat': Satış Gelirleri / Hasılat\n      - 'brut_kar': Brüt Kâr / Zarar\n      - 'esas_faaliyet_kari': Esas Faaliyet Kârı / Zararı\n      - 'donem_kari_net': Dönem Net Kârı (Ana Ortaklık Payı)\n      - 'toplam_finansal_borc': Kısa + Uzun Vadeli Finansal Borçlar toplamı\n      - 'nakit_ve_benzerleri': Nakit ve Nakit Benzerleri toplamı\n      - 'holding_net_nakit': Varsa Holding solo net nakit/borç açıklaması, yoksa null.\n\n4. BİRİM ÇARPAN:\n   - PDF tablosunda \"Bin TL\" yazıyorsa -> birimCarpan: 1000\n   - \"Milyon TL\" yazıyorsa -> birimCarpan: 1000000\n   - \"TL\" yazıyorsa -> birimCarpan: 1\n\nSADECE ŞU JSON ŞEMASINI DOLDURUP DÖNDÜR:\n```json\n{\n  \"sirketAdi\": \"<PDFten_okunan_tam_sirket_unvani>\",\n  \"sirketTuru\": \"<BANKA_veya_GYO_veya_HOLDING_veya_SANAYI>\",\n  \"donemGuncel\": \"<ornek_2026/2C>\",\n  \"donemCeyrek\": \"<1C_veya_2C_veya_3C_veya_4C>\",\n  \"donemOnceki\": \"<ornek_2026/1C>\",\n  \"donemGecenYil\": \"<ornek_2025/2C>\",\n  \"birimCarpan\": 1000,\n  \"guncel\": {\n    \"hasilat\": 0, \"brut_kar\": 0, \"esas_faaliyet_kari\": 0, \"donem_kari_net\": 0,\n    \"toplam_finansal_borc\": 0, \"nakit_ve_benzerleri\": 0, \"holding_net_nakit\": null,\n    \"faiz_gelirleri\": null, \"net_faiz_geliri\": null, \"net_ucret_komisyon\": null,\n    \"faaliyet_brut_kari\": null, \"toplam_krediler\": null, \"toplam_mevduat\": null\n  },\n  \"oncekiCeyrek\": {\n    \"hasilat\": 0, \"brut_kar\": 0, \"esas_faaliyet_kari\": 0, \"donem_kari_net\": 0,\n    \"toplam_finansal_borc\": 0, \"nakit_ve_benzerleri\": 0, \"holding_net_nakit\": null,\n    \"faiz_gelirleri\": null, \"net_faiz_geliri\": null, \"net_ucret_komisyon\": null,\n    \"faaliyet_brut_kari\": null, \"toplam_krediler\": null, \"toplam_mevduat\": null\n  },\n  \"gecenYil\": {\n    \"hasilat\": 0, \"brut_kar\": 0, \"esas_faaliyet_kari\": 0, \"donem_kari_net\": 0,\n    \"toplam_finansal_borc\": 0, \"nakit_ve_benzerleri\": 0, \"holding_net_nakit\": null,\n    \"faiz_gelirleri\": null, \"net_faiz_geliri\": null, \"net_ucret_komisyon\": null,\n    \"faaliyet_brut_kari\": null, \"toplam_krediler\": null, \"toplam_mevduat\": null\n  }\n}",
+        "options": {
+          "passthroughBinaryPdfs": true
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "6b7899ef-1659-43df-b930-78e0da35a565",
+      "name": "AI Agent",
+      "retryOnFail": false,
+      "maxTries": 2
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. Girdi Metnini Al ve Temizle\nconst inputItem = $input.first();\nlet raw = \"\";\n\nif (inputItem && inputItem.json) {\n  raw = inputItem.json.rawAiText ||\n        inputItem.json.output || \n        inputItem.json.text || \n        inputItem.json.multipartBody || \n        JSON.stringify(inputItem.json);\n}\n\nlet cleaned = String(raw)\n  .replace(/<[^>]+>/g, ' ')\n  .replace(/\\\\\"/g, '\"')\n  .replace(/&quot;/g, '\"')\n  .replace(/&amp;/g, '&')\n  .replace(/```json/gi, '')\n  .replace(/```/g, '');\n\nfunction extractJsonBlock(text) {\n  let firstBrace = text.indexOf('{');\n  let lastBrace = text.lastIndexOf('}');\n  if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {\n    try {\n      return JSON.parse(text.substring(firstBrace, lastBrace + 1));\n    } catch (e) {\n      let match = text.match(/\\{[\\s\\S]*\\}/);\n      if (match) {\n        try { return JSON.parse(match[0]); } catch (err) {}\n      }\n    }\n  }\n  return null;\n}\n\nlet d = extractJsonBlock(cleaned);\nif (!d && inputItem && inputItem.json && inputItem.json.guncel) {\n  d = inputItem.json;\n}\n\nif (!d || !d.guncel) {\n  throw new Error(\"Finansal JSON verisi bulunamadı.\");\n}\n\nconst sirketAdi = String(d.sirketAdi || \"ŞİRKET\").toUpperCase();\nconst sirketTuru = String(d.sirketTuru || (sirketAdi.includes(\"BANK\") ? \"BANKA\" : (sirketAdi.includes(\"HOLD\") ? \"HOLDING\" : (sirketAdi.includes(\"GYO\") ? \"GYO\" : \"SANAYI\")))).toUpperCase();\nconst isBanka = (sirketTuru === \"BANKA\");\nconst isHolding = (sirketTuru === \"HOLDING\");\n\nlet carpan = (d.birimCarpan && d.birimCarpan > 0) ? Number(d.birimCarpan) : 1000;\nconst ENDEKS_1C = (d.endeksKatsayisi1C && d.endeksKatsayisi1C > 0) ? Number(d.endeksKatsayisi1C) : 1.07014;\n\nconst g = d.guncel || {};\nconst o = d.oncekiCeyrek || d.onceki || {};\nconst y = d.gecenYil || {};\n\nfunction getVal(obj, keys) {\n  if (!obj) return null;\n  for (let k of keys) {\n    if (obj[k] !== undefined && obj[k] !== null && obj[k] !== \"\") {\n      let v = obj[k];\n      if (typeof v === \"number\") return v;\n      let clean = String(v).replace(/\\s/g, '').replace(/TL|USD|EUR|mn|milyon|milyar/gi, '').trim();\n      if (clean.includes(',') && clean.includes('.')) {\n        clean = clean.replace(/\\./g, '').replace(',', '.');\n      } else if (clean.includes(',')) {\n        clean = clean.replace(',', '.');\n      }\n      let num = parseFloat(clean);\n      if (!isNaN(num)) return num;\n    }\n  }\n  return null;\n}\n\nfunction toAbsolute(val, mult = 1.0) {\n  if (val === null || val === undefined || isNaN(val)) return null;\n  let total = Number(val) * carpan * Number(mult);\n  if (Math.abs(total) < 1000000) {\n    total = Number(val) * 1000000000 * Number(mult);\n  }\n  return total;\n}\n\nfunction formatMilyar(num) {\n  if (num === null || num === undefined || isNaN(num)) return \"-\";\n  const milyar = num / 1000000000.0;\n  return milyar.toFixed(2).replace('.', ',');\n}\n\nfunction hesaplaDegisim(eski, yeni) {\n  if (eski === null || yeni === null || eski === undefined || yeni === undefined || eski === 0) {\n    return { text: \"-\", color: \"#64748b\" };\n  }\n  const diff = ((yeni - eski) / Math.abs(eski)) * 100;\n  if (Math.abs(diff) > 999.99) {\n    return { text: diff >= 0 ? \">+%1000\" : \">-%1000\", color: diff < 0 ? \"#d32f2f\" : \"#00875a\" };\n  }\n  const text = diff >= 0 ? \"+%\" + diff.toFixed(2).replace('.', ',') : \"-%\" + Math.abs(diff).toFixed(2).replace('.', ',');\n  const color = diff < 0 ? \"#d32f2f\" : \"#00875a\";\n  return { text, color };\n}\n\nlet rows = [];\nlet footerNote = isBanka \n  ? \"*Tüm tutarlar milyar TL cinsindendir. Gelir tablosu karşılaştırmalarında 1Ç verileri çeyreklik enflasyonla endekslenmiştir (BDDK gereği bankalar nominal raporlar).\" \n  : \"*Tüm tutarlar milyar TL cinsinden olup, SPK TMS 29 Enflasyon Muhasebesi reel verileridir.\";\n\nif (isBanka) {\n  const bankaKalemler = [\n    { keys: [\"faiz_gelirleri\"], name: \"Faiz Gelirleri\", isBalance: false, isBold: false },\n    { keys: [\"net_faiz_geliri\"], name: \"Net Faiz Geliri\", isBalance: false, isBold: false },\n    { keys: [\"net_ucret_komisyon\"], name: \"Net Ücret ve Komisyon Gelirleri\", isBalance: false, isBold: false },\n    { keys: [\"faaliyet_brut_kari\"], name: \"Faaliyet Brüt Kârı\", isBalance: false, isBold: false },\n    { keys: [\"donem_kari_net\", \"net_kar\"], name: \"Konsolide Net Kâr / Zarar\", isBalance: false, isBold: true },\n    { keys: [\"toplam_krediler\"], name: \"Toplam Krediler (Bilanço)\", isBalance: true, isBold: true },\n    { keys: [\"toplam_mevduat\"], name: \"Toplam Mevduat (Bilanço)\", isBalance: true, isBold: true }\n  ];\n\n  rows = bankaKalemler.map((item, idx) => {\n    let rawG = getVal(g, item.keys);\n    let rawO = getVal(o, item.keys);\n    let rawY = getVal(y, item.keys);\n\n    const vGun = toAbsolute(rawG, 1.0);\n    const vOnce = toAbsolute(rawO, item.isBalance ? 1.0 : ENDEKS_1C);\n    const vGecen = toAbsolute(rawY, 1.0);\n\n    const degYillik = hesaplaDegisim(vGecen, vGun);\n    const degCeyreklik = hesaplaDegisim(vOnce, vGun);\n\n    return {\n      kalem: item.name,\n      gecenYil: formatMilyar(vGecen),\n      onceki: formatMilyar(vOnce),\n      guncel: formatMilyar(vGun),\n      degisimCeyreklik: degCeyreklik.text,\n      colorCeyreklik: degCeyreklik.color,\n      degisimYillik: degYillik.text,\n      colorYillik: degYillik.color,\n      bg: item.isBalance ? \"#f8fafc\" : (idx % 2 === 1 ? \"#fafafa\" : \"#ffffff\"),\n      isBold: item.isBold\n    };\n  });\n} else {\n  const labelHasilat = \"Hasılat (Net Satışlar)\";\n  const labelBrutKar = \"Brüt Kâr\";\n  const labelEbit = \"Esas Faaliyet Kârı\";\n  const labelNetKar = isHolding ? \"Ana Ortaklık Net Kârı\" : \"Net Kâr / Zarar\";\n  const labelBorc = isHolding ? \"Solo Net Nakit\" : \"Net Borç\";\n\n  const sanayiKalemler = [\n    { keys: [\"hasilat\", \"satislar\"], name: labelHasilat, isBalance: false, isBold: false },\n    { keys: [\"brut_kar\"], name: labelBrutKar, isBalance: false, isBold: false },\n    { keys: [\"esas_faaliyet_kari\"], name: labelEbit, isBalance: false, isBold: false },\n    { keys: [\"donem_kari_net\", \"net_kar\"], name: labelNetKar, isBalance: false, isBold: true }\n  ];\n\n  rows = sanayiKalemler.map((item, idx) => {\n    let rawG = getVal(g, item.keys);\n    let rawO = getVal(o, item.keys);\n    let rawY = getVal(y, item.keys);\n\n    const vGun = toAbsolute(rawG, 1.0);\n    const vOnce = toAbsolute(rawO, ENDEKS_1C);\n    const vGecen = toAbsolute(rawY, 1.0);\n\n    const degYillik = hesaplaDegisim(vGecen, vGun);\n    const degCeyreklik = hesaplaDegisim(vOnce, vGun);\n\n    return {\n      kalem: item.name,\n      gecenYil: formatMilyar(vGecen),\n      onceki: formatMilyar(vOnce),\n      guncel: formatMilyar(vGun),\n      degisimCeyreklik: degCeyreklik.text,\n      colorCeyreklik: degCeyreklik.color,\n      degisimYillik: degYillik.text,\n      colorYillik: degYillik.color,\n      bg: idx % 2 === 1 ? \"#fafafa\" : \"#ffffff\",\n      isBold: item.isBold\n    };\n  });\n\n  function calcNetBorc(obj) {\n    if (!obj) return null;\n    if (obj.holding_net_nakit !== undefined && obj.holding_net_nakit !== null) {\n      return toAbsolute(Number(obj.holding_net_nakit), 1.0);\n    }\n    let borc = getVal(obj, [\"toplam_finansal_borc\", \"finansal_borclar\"]);\n    let nakit = getVal(obj, [\"nakit_ve_benzerleri\", \"nakit\"]);\n    if (borc !== null && nakit !== null) {\n      return toAbsolute(borc - nakit, 1.0);\n    }\n    return null;\n  }\n\n  const vBorcGun = calcNetBorc(g);\n  const vBorcOnce = calcNetBorc(o);\n  const vBorcGecen = calcNetBorc(y);\n\n  const degBorcYillik = hesaplaDegisim(vBorcGecen, vBorcGun);\n  const degBorcCeyreklik = hesaplaDegisim(vBorcOnce, vBorcGun);\n\n  let borcColorYillik = degBorcYillik.color;\n  let borcColorCeyreklik = degBorcCeyreklik.color;\n  if (!isHolding) {\n    if (degBorcYillik.text.startsWith(\"+\")) borcColorYillik = \"#d32f2f\";\n    if (degBorcYillik.text.startsWith(\"-\")) borcColorYillik = \"#00875a\";\n    if (degBorcCeyreklik.text.startsWith(\"+\")) borcColorCeyreklik = \"#d32f2f\";\n    if (degBorcCeyreklik.text.startsWith(\"-\")) borcColorCeyreklik = \"#00875a\";\n  }\n\n  rows.push({\n    kalem: labelBorc,\n    gecenYil: formatMilyar(vBorcGecen),\n    onceki: formatMilyar(vBorcOnce),\n    guncel: formatMilyar(vBorcGun),\n    degisimCeyreklik: degBorcCeyreklik.text,\n    colorCeyreklik: borcColorCeyreklik,\n    degisimYillik: degBorcYillik.text,\n    colorYillik: borcColorYillik,\n    bg: \"#f8fafc\",\n    isBold: true\n  });\n}\n\nlet headerGecenYil = d.donemGecenYil || \"Geçen Yıl\";\nlet headerOnceki = d.donemOnceki || \"Önceki Çeyrek\";\nlet headerGuncel = (d.donemGuncel || \"Cari Dönem\") + \" (GÜNCEL)\";\n\nconst svgHeight = isBanka ? 490 : 410;\n\nlet tableRowsHtml = \"\";\nfor (let i = 0; i < rows.length; i++) {\n  let r = rows[i];\n  let boldStyle = r.isBold ? \"font-weight: 700; border-top: 1px solid #cbd5e1;\" : \"\";\n  tableRowsHtml += '<tr style=\"border-bottom: 1px solid #f1f5f9; background-color: ' + r.bg + '; ' + boldStyle + '\">' +\n    '<td style=\"padding: 10px 18px; font-weight: 700; color: #0f172a;\">' + r.kalem + '</td>' +\n    '<td style=\"padding: 10px 14px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; color: #475569;\">' + r.gecenYil + '</td>' +\n    '<td style=\"padding: 10px 14px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; color: #475569;\">' + r.onceki + '</td>' +\n    '<td style=\"padding: 10px 14px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 800; color: #c8102e; background-color: #fff1f2; border-left: 1px solid #fecdd3; border-right: 1px solid #fecdd3;\">' + r.guncel + '</td>' +\n    '<td style=\"padding: 10px 14px; text-align: right; white-space: nowrap; color: ' + r.colorCeyreklik + '; font-weight: 800; font-variant-numeric: tabular-nums;\">' + r.degisimCeyreklik + '</td>' +\n    '<td style=\"padding: 10px 18px; text-align: right; white-space: nowrap; color: ' + r.colorYillik + '; font-weight: 800; font-variant-numeric: tabular-nums;\">' + r.degisimYillik + '</td>' +\n  '</tr>';\n}\n\nconst htmlContent = '<div style=\"width: 1020px; font-family: -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, sans-serif; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; background: #ffffff; box-sizing: border-box; user-select: none;\">' +\n  '<div style=\"background-color: #c8102e; color: #ffffff; padding: 15px 24px; display: flex; justify-content: space-between; align-items: center;\">' +\n    '<span style=\"font-weight: 800; font-size: 17px; letter-spacing: 0.5px; text-transform: uppercase;\">' + sirketAdi + '</span>' +\n    '<span style=\"font-size: 11px; background: rgba(255,255,255,0.2); padding: 4px 8px; border-radius: 4px; font-weight: 600;\">' + sirketTuru + '</span>' +\n  '</div>' +\n  '<div>' +\n    '<table style=\"width: 100%; border-collapse: collapse; text-align: left; font-size: 13.5px; color: #1e293b; table-layout: fixed;\">' +\n      '<thead>' +\n        '<tr style=\"background-color: #ffffff; border-bottom: 2px solid #edf2f7; font-size: 11px; font-weight: 700; color: #64748b; letter-spacing: 0.5px;\">' +\n          '<th style=\"width: 28%; padding: 12px 18px;\">FİNANSAL KALEM</th>' +\n          '<th style=\"width: 12%; padding: 12px 14px; text-align: right; white-space: nowrap;\">' + headerGecenYil + '</th>' +\n          '<th style=\"width: 13%; padding: 12px 14px; text-align: right; white-space: nowrap;\">' + headerOnceki + '</th>' +\n          '<th style=\"width: 16%; padding: 12px 14px; text-align: right; white-space: nowrap; background-color: #fff1f2; color: #c8102e; font-weight: 800; border-left: 1px solid #fecdd3; border-right: 1px solid #fecdd3;\">' + headerGuncel + '</th>' +\n          '<th style=\"width: 16%; padding: 12px 14px; text-align: right; white-space: nowrap;\">ÇEYREKLİK DEĞİŞİM (%)</th>' +\n          '<th style=\"width: 15%; padding: 12px 18px; text-align: right; white-space: nowrap;\">YILLIK DEĞİŞİM (%)</th>' +\n        '</tr>' +\n      '</thead>' +\n      '<tbody>' +\n        tableRowsHtml +\n      '</tbody>' +\n    '</table>' +\n  '</div>' +\n  '<div style=\"background-color: #ffffff; padding: 10px 24px; border-top: 1px solid #f1f5f9; font-size: 10.5px; color: #94a3b8; display: flex; justify-content: space-between;\">' +\n    '<span>Kaynak: KAP / Finansal Raporlar</span>' +\n    '<span>' + footerNote + '</span>' +\n  '</div>' +\n'</div>';\n\nconst svg = '<svg width=\"1020\" height=\"' + svgHeight + '\" viewBox=\"0 0 1020 ' + svgHeight + '\" xmlns=\"http://www.w3.org/2000/svg\">' +\n  '<foreignObject width=\"100%\" height=\"100%\">' +\n    '<div xmlns=\"http://www.w3.org/1999/xhtml\">' +\n      htmlContent +\n    '</div>' +\n  '</foreignObject>' +\n'</svg>';\n\nconst binaryData = Buffer.from(svg, 'utf-8').toString('base64');\nlet cleanName = sirketAdi.toLowerCase().replace(/[^a-z0-9]/g, '_');\n\nreturn [{\n  json: {\n    status: \"success\",\n    sirket: sirketAdi,\n    sirketTuru: sirketTuru,\n    fileName: cleanName + \"_mali_tablo.svg\"\n  },\n  binary: {\n    image: {\n      data: binaryData,\n      mimeType: \"image/svg+xml\",\n      fileName: cleanName + \"_mali_tablo.svg\",\n      fileExtension: \"svg\"\n    }\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        464,
+        192
+      ],
+      "id": "cb964e47-7029-4849-bdd0-3d61a13e269f",
+      "name": "Code in JavaScript2"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.6-flash",
+        "options": {
+          "temperature": 0
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        32,
+        256
+      ],
+      "id": "a9dd83fa-434b-477d-b6b2-bb192f31cd9d",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "<YOUR_CREDENTIAL_ID>",
+          "name": "<YOUR_GOOGLEPALMAPI_CREDENTIAL>"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript2": {
+      "main": [
+        [
+          {
+            "node": "Send an Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "staticData": null,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

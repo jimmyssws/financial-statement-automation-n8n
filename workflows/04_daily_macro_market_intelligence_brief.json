@@ -1,0 +1,567 @@
+{
+  "name": "Gunluk Ekonomi ve Piyasa Istihbarat Bulteni (Kuresel + Turkiye)",
+  "description": null,
+  "active": false,
+  "isArchived": true,
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 9 * * *"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -256,
+        224
+      ],
+      "id": "90cd5a7e-2435-429a-a49f-13ba2ef32939",
+      "name": "Her Sabah 09:30"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -256,
+        416
+      ],
+      "id": "4485cbfa-0235-49e5-acc2-6fe304bdfecd",
+      "name": "Tek Tuşla Başlat"
+    },
+    {
+      "parameters": {
+        "url": "https://finance.yahoo.com/news/rssindex",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        16
+      ],
+      "id": "ab3bf0f0-f1ed-4669-8dfe-6d4c84bc2543",
+      "name": "Yahoo Finance (Wall Street) RSS"
+    },
+    {
+      "parameters": {
+        "url": "https://www.investing.com/rss/news_25.rss",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        176
+      ],
+      "id": "684a8732-84f8-481e-bf05-3535d7b15c3c",
+      "name": "Investing.com Global RSS"
+    },
+    {
+      "parameters": {
+        "url": "https://feeds.content.dowjones.io/public/rss/mw_topstories",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        320
+      ],
+      "id": "00f767eb-d90c-4836-bcfa-f18178202082",
+      "name": "MarketWatch (Dow Jones) RSS"
+    },
+    {
+      "parameters": {
+        "url": "https://rss.nytimes.com/services/xml/rss/nyt/Economy.xml",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        480
+      ],
+      "id": "9b7b6ff9-3c60-4a1d-9b47-c309514dd36f",
+      "name": "NY Times Economy RSS"
+    },
+    {
+      "parameters": {
+        "url": "https://tr.investing.com/rss/news_25.rss",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        624
+      ],
+      "id": "0d8b66b8-30f1-413e-9601-aedfcddfc5f4",
+      "name": "Investing.com Türkiye RSS"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        256,
+        96
+      ],
+      "id": "fc80cfd0-68be-4ab5-96bf-5b1ca2ca2fbc",
+      "name": "Merge 1"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        256,
+        400
+      ],
+      "id": "a758183d-9eb8-4a9f-8a3b-0635c9e950be",
+      "name": "Merge 2"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        464,
+        224
+      ],
+      "id": "04a44d4a-b96e-4a67-a91f-19a60e69ce3b",
+      "name": "Merge 3"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        656,
+        320
+      ],
+      "id": "8bd578ec-2021-4f2c-bf9b-c4fcb8e1577b",
+      "name": "Tüm Kaynakları Birleştir"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Tüm kaynaklardan gelen haberleri topla ve tekilleştir\nconst allNews = [];\nconst seenTitles = new Set();\n\nfunction normalizeTitle(t) {\n  return String(t || \"\").toLowerCase().replace(/[^a-z0-9]/gi, \"\").trim();\n}\n\nfor (const item of $input.all()) {\n  const j = item.json;\n  if (!j || !j.title) continue;\n\n  const title = String(j.title).trim();\n  const norm = normalizeTitle(title);\n  if (norm.length < 8 || seenTitles.has(norm)) continue;\n  seenTitles.add(norm);\n\n  let link = j.link || j.guid || \"\";\n  let source = \"Finans Ajansları\";\n  let isTR = false;\n\n  if (link.includes(\"tr.investing.com\")) {\n    source = \"Investing.com Türkiye\";\n    isTR = true;\n  } else if (link.includes(\"yahoo.com\")) {\n    source = \"Yahoo Finance / Wall Street\";\n  } else if (link.includes(\"investing.com\")) {\n    source = \"Investing.com Global\";\n  } else if (link.includes(\"marketwatch.com\")) {\n    source = \"MarketWatch / WSJ\";\n  } else if (link.includes(\"nytimes.com\")) {\n    source = \"New York Times Business\";\n  }\n\n  let snippet = j.contentSnippet || j.content || j.summary || j.description || \"\";\n  snippet = String(snippet).replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim().substring(0, 350);\n\n  allNews.push({\n    title_original: title,\n    source: source,\n    is_domestic_hint: isTR,\n    link: link,\n    snippet: snippet,\n    pubDate: j.pubDate || j.isoDate || \"Bugün\"\n  });\n}\n\n// 70 habere kadar zenginleştirilmiş havuzu AI'ya aktar\nconst topNews = allNews.slice(0, 70);\nconst todayStr = new Date().toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });\n\nreturn [{\n  json: {\n    total_fetched: topNews.length,\n    date_str: todayStr,\n    raw_news_list: topNews\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        320
+      ],
+      "id": "1ed61ebb-8eb1-4826-b454-c9c94ff00852",
+      "name": "Haberleri Filtrele & Düzenle"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.7-flash",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        1104,
+        528
+      ],
+      "id": "81f5cafa-020c-44bc-86b0-1afbf253cb66",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "<YOUR_CREDENTIAL_ID>",
+          "name": "<YOUR_GOOGLEPALMAPI_CREDENTIAL>"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// HTML E-Posta ve Kurumsal Word Dokümanı Hazırlayıcı\nconst inputItem = $input.first();\nlet raw = \"\";\nif (inputItem && inputItem.json) {\n  raw = inputItem.json.output || inputItem.json.text || inputItem.json.rawAiText || JSON.stringify(inputItem.json);\n}\n\nfunction extractJson(text) {\n  let f = text.indexOf('{');\n  let l = text.lastIndexOf('}');\n  if (f !== -1 && l !== -1 && l > f) {\n    try { return JSON.parse(text.substring(f, l + 1)); } catch (e) {}\n  }\n  return null;\n}\n\nlet data = extractJson(String(raw)) || {};\nlet kuresel = data.kuresel_haberler || [];\nlet turkiye = data.turkiye_haberleri || [];\nlet pOzet = data.piyasa_ozeti || {};\nlet tarih = data.tarih || new Date().toLocaleDateString('tr-TR');\nlet riskIstahi = pOzet.kuresel_risk_istahi || \"Temkinli / Karışık\";\nlet bistGorunum = pOzet.bist_ve_tl_gorunumu || \"Piyasa dengede\";\nlet makroNot = pOzet.gunun_makro_notu || \"Günün öne çıkan küresel ve yerel piyasa gelişmeleri aşağıda özetlenmiştir.\";\n\nfunction buildCard(n, idx, isTrSection) {\n  let score = n.score || 7.0;\n  let badgeBg = score >= 9.0 ? \"#b91c1c\" : (score >= 7.5 ? \"#c2410c\" : \"#1d4ed8\");\n  let dereceText = n.derece || (score >= 9.0 ? \"1. Derece Öncelik\" : (score >= 7.5 ? \"2. Derece Öncelik\" : \"3. Derece Öncelik\"));\n\n  let yansimaHtml = \"\";\n  if (n.piyasa_etkisi) {\n    yansimaHtml += '<div style=\"font-size: 12.5px; color: #334155; background-color: #f8fafc; padding: 8px 12px; border-radius: 4px; margin-bottom: 6px; border-left: 3px solid #3b82f6;\">📊 <b>Piyasa Etkisi:</b> ' + n.piyasa_etkisi + '</div>';\n  }\n  if (n.turkiye_yansimasi) {\n    yansimaHtml += '<div style=\"font-size: 12.5px; color: #334155; background-color: #f0fdf4; padding: 8px 12px; border-radius: 4px; margin-bottom: 12px; border-left: 3px solid #22c55e;\">🇹🇷 <b>Stratejik Yansıma:</b> ' + n.turkiye_yansimasi + '</div>';\n  }\n\n  let linkHtml = \"\";\n  if (n.link) {\n    linkHtml = '<a href=\"' + n.link + '\" target=\"_blank\" style=\"color: #0284c7; text-decoration: none; font-weight: 700;\">Kaynağa Git ↗</a>';\n  }\n\n  return '<div style=\"background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 18px 20px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);\">' +\n    '<div style=\"display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;\">' +\n      '<span style=\"background-color: ' + badgeBg + '; color: #ffffff; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 4px; letter-spacing: 0.3px;\">' + dereceText + ' (' + score + '/10)</span>' +\n      '<span style=\"font-size: 11.5px; color: #64748b; font-weight: 700; text-transform: uppercase;\">' + (n.kategori || (isTrSection ? 'TÜRKİYE EKONOMİSİ' : 'DÜNYA EKONOMİSİ')) + '</span>' +\n    '</div>' +\n    '<h3 style=\"font-size: 16.5px; font-weight: 800; color: #0f172a; margin: 0 0 5px 0; line-height: 1.35;\">' + idx + '. ' + n.turkce_baslik + '</h3>' +\n    (n.orijinal_baslik ? '<div style=\"font-size: 12px; color: #64748b; font-style: italic; margin-bottom: 10px;\">En: \"' + n.orijinal_baslik + '\"</div>' : '') +\n    '<p style=\"font-size: 13.5px; color: #1e293b; line-height: 1.6; margin: 0 0 12px 0;\">' + n.ozet_detay + '</p>' +\n    yansimaHtml +\n    '<div style=\"border-top: 1px solid #f1f5f9; padding-top: 8px; display: flex; justify-content: space-between; align-items: center; font-size: 11.5px;\">' +\n      '<span style=\"color: #64748b;\">Kaynak: <b>' + (n.kaynak || 'Finans Ajansları') + '</b></span>' +\n      linkHtml +\n    '</div>' +\n  '</div>';\n}\n\nfunction buildWordBlock(n, idx, isTrSection) {\n  let score = n.score || 7.0;\n  let dereceText = n.derece || (score >= 9.0 ? \"1. Derece Öncelik\" : (score >= 7.5 ? \"2. Derece Öncelik\" : \"3. Derece Öncelik\"));\n\n  return '<div style=\"margin-bottom: 22px; padding-bottom: 14px; border-bottom: 1px solid #d1d5db;\">' +\n    '<p style=\"font-size: 10pt; color: #4b5563; font-weight: bold; margin: 0;\">[' + dereceText + ' | Önem: ' + score + '/10] - ' + (n.kategori || (isTrSection ? 'TÜRKİYE' : 'KÜRESEL')) + '</p>' +\n    '<h3 style=\"font-size: 14pt; color: #1e293b; margin: 4px 0 3px 0;\">' + idx + '. ' + n.turkce_baslik + '</h3>' +\n    (n.orijinal_baslik ? '<p style=\"font-size: 9.5pt; color: #6b7280; font-style: italic; margin: 0 0 8px 0;\">Orijinal: ' + n.orijinal_baslik + '</p>' : '') +\n    '<p style=\"font-size: 11pt; color: #1f2937; line-height: 1.5; margin: 0 0 8px 0;\">' + n.ozet_detay + '</p>' +\n    (n.piyasa_etkisi ? '<p style=\"font-size: 10pt; color: #1d4ed8; margin: 0 0 4px 0;\"><b>Piyasa Etkisi:</b> ' + n.piyasa_etkisi + '</p>' : '') +\n    (n.turkiye_yansimasi ? '<p style=\"font-size: 10pt; color: #15803d; margin: 0 0 8px 0;\"><b>Stratejik Yansıma:</b> ' + n.turkiye_yansimasi + '</p>' : '') +\n    '<p style=\"font-size: 9pt; color: #9ca3af; margin: 0;\">Kaynak: ' + (n.kaynak || 'Ajanslar') + (n.link ? ' | Bağlantı: ' + n.link : '') + '</p>' +\n  '</div>';\n}\n\n// 1. KÜRESEL BÖLÜM\nlet kureselCardsHtml = \"\";\nlet kureselWordHtml = \"\";\nfor (let i = 0; i < kuresel.length; i++) {\n  kureselCardsHtml += buildCard(kuresel[i], i + 1, false);\n  kureselWordHtml += buildWordBlock(kuresel[i], i + 1, false);\n}\n\n// 2. TÜRKİYE BÖLÜMÜ\nlet turkiyeCardsHtml = \"\";\nlet turkiyeWordHtml = \"\";\nfor (let i = 0; i < turkiye.length; i++) {\n  turkiyeCardsHtml += buildCard(turkiye[i], i + 1, true);\n  turkiyeWordHtml += buildWordBlock(turkiye[i], i + 1, true);\n}\n\n// E-POSTA HTML\nconst emailHtml = '<!DOCTYPE html>' +\n'<html>' +\n'<head>' +\n  '<meta charset=\"utf-8\">' +\n  '<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">' +\n'</head>' +\n'<body style=\"margin: 0; padding: 0; background-color: #0f172a; font-family: -apple-system, BlinkMacSystemFont, \\'Segoe UI\\', Roboto, Helvetica, Arial, sans-serif;\">' +\n  '<div style=\"max-width: 740px; margin: 25px auto; background-color: #ffffff; border-radius: 10px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.25);\">' +\n    '<!-- Header -->' +\n    '<div style=\"background-color: #0f172a; color: #ffffff; padding: 26px 30px 22px 30px; border-bottom: 4px solid #0284c7;\">' +\n      '<div style=\"display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;\">' +\n        '<span style=\"font-size: 11px; color: #94a3b8; font-weight: 700; text-transform: uppercase; letter-spacing: 1.2px;\">GÜNLÜK EKONOMİ VE PİYASA İSTİHBARAT BÜLTENİ</span>' +\n        '<span style=\"font-size: 12px; color: #38bdf8; font-weight: 700; background-color: #0c4a6e; padding: 3px 10px; border-radius: 4px;\">📈 ' + (kuresel.length + turkiye.length) + ' GELİŞME</span>' +\n      '</div>' +\n      '<h1 style=\"margin: 0; font-size: 23px; font-weight: 900; color: #ffffff; letter-spacing: -0.5px;\">Ekonomi & Finans Masası Günlük Bülteni</h1>' +\n      '<div style=\"font-size: 13px; color: #cbd5e1; margin-top: 8px;\">📅 ' + tarih + ' &nbsp;|&nbsp; 🌍 Küresel Risk İştahı: <b>' + riskIstahi + '</b> &nbsp;|&nbsp; 🇹🇷 BIST/TL: <b>' + bistGorunum + '</b></div>' +\n    '</div>' +\n    '<!-- Makro Ozet -->' +\n    '<div style=\"background-color: #f0f9ff; border-left: 5px solid #0284c7; padding: 16px 20px; margin: 24px 30px 10px 30px; border-radius: 0 8px 8px 0;\">' +\n      '<div style=\"font-size: 11.5px; font-weight: 800; color: #0369a1; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;\">📌 GÜNÜN MAKRO PİYASA ÖZETİ</div>' +\n      '<div style=\"font-size: 14px; color: #0c4a6e; line-height: 1.55; font-weight: 600;\">' + makroNot + '</div>' +\n    '</div>' +\n    '<!-- Bölüm 1: Küresel Piyasalar -->' +\n    '<div style=\"padding: 10px 30px 15px 30px;\">' +\n      '<h2 style=\"font-size: 15px; font-weight: 800; color: #1e293b; text-transform: uppercase; letter-spacing: 0.8px; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px; margin-top: 15px; margin-bottom: 16px;\">🌍 BÖLÜM 1: KÜRESEL PİYASALAR & DÜNYA EKONOMİSİ (' + kuresel.length + ')</h2>' +\n      kureselCardsHtml +\n    '</div>' +\n    '<!-- Bölüm 2: Türkiye Piyasaları -->' +\n    '<div style=\"padding: 10px 30px 25px 30px; background-color: #fafafa; border-top: 2px solid #f1f5f9;\">' +\n      '<h2 style=\"font-size: 15px; font-weight: 800; color: #b91c1c; text-transform: uppercase; letter-spacing: 0.8px; border-bottom: 2px solid #fee2e2; padding-bottom: 8px; margin-top: 10px; margin-bottom: 16px;\">🇹🇷 BÖLÜM 2: TÜRKİYE EKONOMİSİ & YEREL PİYASALAR (' + turkiye.length + ')</h2>' +\n      turkiyeCardsHtml +\n    '</div>' +\n    '<!-- Footer -->' +\n    '<div style=\"background-color: #f8fafc; border-top: 1px solid #e2e8f0; padding: 18px 30px; text-align: center; font-size: 12px; color: #64748b;\">' +\n      '<div><b>Ekonomi & Piyasa Araştırma Masası</b></div>' +\n      '<div style=\"margin-top: 4px; color: #94a3b8;\">📎 Ekteki Word (.docx) dosyasından tüm haber metinlerini doğrudan kopyalayıp kullanabilirsiniz.</div>' +\n    '</div>' +\n  '</div>' +\n'</body>' +\n'</html>';\n\n// WORD HTML\nconst wordFullHtml = '<!DOCTYPE html>' +\n'<html>' +\n'<head><meta charset=\"utf-8\"><title>Günlük Ekonomi Bülteni</title></head>' +\n'<body style=\"font-family: Calibri, Arial, sans-serif; margin: 40px;\">' +\n  '<h1 style=\"color: #0f172a; font-size: 22pt; margin-bottom: 4px;\">GÜNLÜK EKONOMİ VE PİYASA İSTİHBARAT BÜLTENİ</h1>' +\n  '<p style=\"color: #64748b; font-size: 11pt; margin-top: 0;\">Tarih: ' + tarih + ' | Küresel Risk: ' + riskIstahi + ' | BIST/TL: ' + bistGorunum + '</p>' +\n  '<div style=\"background-color: #f1f5f9; border-left: 4px solid #0284c7; padding: 14px; margin-bottom: 25px;\">' +\n    '<h3 style=\"color: #0369a1; margin-top: 0; font-size: 12pt;\">GÜNÜN MAKRO PİYASA NOTU</h3>' +\n    '<p style=\"font-size: 11pt; color: #1e293b; line-height: 1.5; margin: 0;\">' + makroNot + '</p>' + \n  '</div>' +\n  '<h2 style=\"color: #0f172a; border-bottom: 2px solid #0f172a; padding-bottom: 5px; font-size: 16pt; margin-top: 25px;\">1. KÜRESEL PİYASALAR VE DÜNYA EKONOMİSİ</h2>' +\n  kureselWordHtml +\n  '<h2 style=\"color: #b91c1c; border-bottom: 2px solid #b91c1c; padding-bottom: 5px; font-size: 16pt; margin-top: 35px;\">2. TÜRKİYE EKONOMİSİ VE YEREL PİYASALAR</h2>' +\n  turkiyeWordHtml +\n'</body>' +\n'</html>';\n\nlet firstHeadline = kuresel.length > 0 ? kuresel[0].turkce_baslik : \"Günlük Ekonomi Bülteni\";\nlet emailSubject = '📊 Günlük Ekonomi Bülteni: ' + firstHeadline.substring(0, 50) + '... [' + tarih + ']';\nlet docxName = 'ekonomi_istihbarat_bulteni_' + new Date().toISOString().slice(0,10) + '.docx';\n\nconst boundary = '-------314159265358979323846';\nconst delimiter = '\\r\\n--' + boundary + '\\r\\n';\nconst close_delim = '\\r\\n--' + boundary + '--';\n\nconst metadata = {\n  name: 'ekonomi_bulten_temp_' + Date.now(),\n  mimeType: 'application/vnd.google-apps.document'\n};\n\nconst multipartRequestBody =\n  delimiter +\n  'Content-Type: application/json; charset=UTF-8\\r\\n\\r\\n' +\n  JSON.stringify(metadata) +\n  delimiter +\n  'Content-Type: text/html; charset=UTF-8\\r\\n\\r\\n' +\n  wordFullHtml +\n  close_delim;\n\nreturn [{\n  json: {\n    subject: emailSubject,\n    htmlBody: emailHtml,\n    fileName: docxName,\n    multipartBody: multipartRequestBody,\n    boundary: boundary\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1392,
+        320
+      ],
+      "id": "78a5af43-350c-4b0c-9105-052582969931",
+      "name": "HTML & Word Dokümanı Hazırla"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "multipart/related; boundary=-------314159265358979323846"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "multipart/related; boundary=-------314159265358979323846",
+        "body": "={{ $json.multipartBody }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1568,
+        320
+      ],
+      "id": "814f46aa-3641-4606-b516-7cf3fb60a047",
+      "name": "Google Drive'da Word'e Çevir",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "<YOUR_CREDENTIAL_ID>",
+          "name": "<YOUR_GOOGLEDRIVEOAUTH2API_CREDENTIAL>"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "<GOOGLE_DRIVE_FILE_ID>"
+        },
+        "options": {
+          "googleFileConversion": {
+            "conversion": {}
+          }
+        }
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1760,
+        320
+      ],
+      "id": "4f797155-bd49-4a50-8f01-ac162a68bc3e",
+      "name": "Word (.docx) Olarak İndir",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "<YOUR_CREDENTIAL_ID>",
+          "name": "<YOUR_GOOGLEDRIVEOAUTH2API_CREDENTIAL>"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// İndirilen Word binary dosyasını ve email bilgilerini birleştir\nconst prevItem = $('HTML & Word Dokümanı Hazırla').item.json;\nconst docxBinary = $input.first().binary.data;\n\nreturn [{\n  json: {\n    subject: prevItem.subject,\n    htmlBody: prevItem.htmlBody,\n    fileName: prevItem.fileName\n  },\n  binary: {\n    data: {\n      ...docxBinary,\n      fileName: prevItem.fileName\n    }\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1984,
+        320
+      ],
+      "id": "cc1a11fa-579f-4ea7-9590-d31f2f854e18",
+      "name": "E-Posta & Word Ekini Birleştir"
+    },
+    {
+      "parameters": {
+        "fromEmail": "recipient@example.com",
+        "toEmail": "recipient@example.com",
+        "subject": "={{ $json.subject }}",
+        "html": "={{ $json.htmlBody }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        2192,
+        320
+      ],
+      "id": "0f753046-1788-4d8b-a0bd-c2be6a78b5b7",
+      "name": "E-Posta ve Word Ekini Gönder",
+      "credentials": {
+        "smtp": {
+          "id": "<YOUR_CREDENTIAL_ID>",
+          "name": "<YOUR_SMTP_CREDENTIAL>"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Sen kıdemli bir Finans Editörü, Başekonomist ve Yayın Masası Yöneticisisin.\nSana hem küresel piyasalardan (Yahoo Finance, Investing.com Global, MarketWatch, NY Times) hem de Türkiye gündeminden derlenmiş son sıcak ekonomi haberleri listesi verildi:\n\nTarih: {{ $json.date_str }}\nHaber Havuzu:\n{{ JSON.stringify($json.raw_news_list, null, 2) }}\n\nGÖREVİN:\n1. Bu havuzdan bültene/gazeteye basılmaya değer **TOPLAM 15-20 ADET EN ÖNEMLİ HABERİ** seç ve 2 AYRI KATEGORİYE ayır:\n   - **kuresel_haberler (10-14 Haber):** Fed, ABD istihdam/enflasyon, Wall Street, Küresel Ticaret, Çin, ECB/BoE, Büyük Şirketler (Nvidia, Apple, Tesla), Emtia & Enerji (Petrol, Altın).\n   - **turkiye_haberleri (5-8 Haber):** TCMB faiz/rezerv/politika adımları, Borsa İstanbul (BIST 100), Enflasyon/Büyüme/Cari Denge, Şirket/Sektör haberleri, Hazine ve Maliye Bakanlığı, TL varlıklar.\n\n2. Her haber için standart ve kurumsal bir \"Önem Puanı\" (score: 1.0 - 10.0) ve derecesini belirle:\n   * 9.0 - 10.0: \"1. Derece Öncelik (Kritik)\" (Piyasaları doğrudan sarsan makro veriler, faiz kararları, tarihi rekorlar)\n   * 7.5 - 8.9: \"2. Derece Öncelik (Yüksek)\" (Sektörel devler, bilanço/kazançlar, emtia dalgalanmaları, regülasyonlar)\n   * 6.0 - 7.4: \"3. Derece Öncelik (Gündem)\" (Takip edilen genel piyasa akışı, istatistikler ve analizler)\n\n3. Her haber kartı için şunları hazırla:\n   - \"turkce_baslik\": Profesyonel, vurucu, tarafsız ve net finans başlığı.\n   - \"ozet_detay\": 2-3 cümlelik keskin özet (Olay nedir, hangi rakamlar ve oranlar gerçekleşti?).\n   - \"piyasa_etkisi\": İlgili varlıklara (Hisse senetleri, Kurlar, Faiz, Emtia) yön etkisi.\n   - \"turkiye_yansimasi\": Türkiye piyasaları, Borsa İstanbul veya reel sektör açısından anlamı (1 net cümle).\n   - \"kaynak\" ve \"link\": İlgili kaynak ve bağlantı.\n\n4. İki kategoriyi de kendi içinde en yüksek puandan en düşüğe doğru sırala.\n\nSADECE aşağıdaki JSON formatında çıktı ver:\n```json\n{\n  \"tarih\": \"{{ $json.date_str }}\",\n  \"piyasa_ozeti\": {\n    \"kuresel_risk_istahi\": \"Pozitif / Risk İştahı Yüksek | Temkinli / Satıcılı | Karışık\",\n    \"bist_ve_tl_gorunumu\": \"BIST ve TL varlıklardaki genel seyir ve beklenti\",\n    \"gunun_makro_notu\": \"Günün ekonomi gündemini özetleyen 2-3 cümlelik analitik editör notu.\"\n  },\n  \"kuresel_haberler\": [\n    {\n      \"score\": 9.6,\n      \"derece\": \"1. Derece Öncelik (Kritik)\",\n      \"kategori\": \"FED & MAKRO | KÜRESEL ŞİRKETLER & TEKNOLOJİ | MERKEZ BANKALARI | EMTİA & ENERJİ\",\n      \"turkce_baslik\": \"Vurucu Türkçe Başlık\",\n      \"orijinal_baslik\": \"Original Headline\",\n      \"ozet_detay\": \"Gelişmenin analitik detaylı özeti.\",\n      \"piyasa_etkisi\": \"Varlık sınıflarına etkisi.\",\n      \"turkiye_yansimasi\": \"Türkiye ve BIST yansıması.\",\n      \"kaynak\": \"Yahoo Finance\",\n      \"link\": \"https://...\"\n    }\n  ],\n  \"turkiye_haberleri\": [\n    {\n      \"score\": 9.4,\n      \"derece\": \"1. Derece Öncelik (Kritik)\",\n      \"kategori\": \"TCMB & MAKRO | BORSA İSTANBUL | REEL SEKTÖR & TİCARET | BANKACILIK & FİNANS\",\n      \"turkce_baslik\": \"Türkiye Piyasası Başlığı\",\n      \"ozet_detay\": \"Türkiye gelişmesinin analitik özeti.\",\n      \"piyasa_etkisi\": \"BIST, Dolar/TL veya Tahvil faizlerine etkisi.\",\n      \"turkiye_yansimasi\": \"Yatırımcı ve sektörler için stratejik önem.\",\n      \"kaynak\": \"Investing.com Türkiye\",\n      \"link\": \"https://...\"\n    }\n  ]\n}\n```",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1104,
+        320
+      ],
+      "id": "a6da9fa3-5ab6-4235-b588-2d9dcaa38d27",
+      "name": "AI Agent",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "maxTries": 3
+    }
+  ],
+  "connections": {
+    "Her Sabah 09:30": {
+      "main": [
+        [
+          {
+            "node": "Yahoo Finance (Wall Street) RSS",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Investing.com Global RSS",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "MarketWatch (Dow Jones) RSS",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "NY Times Economy RSS",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Investing.com Türkiye RSS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tek Tuşla Başlat": {
+      "main": [
+        [
+          {
+            "node": "Yahoo Finance (Wall Street) RSS",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Investing.com Global RSS",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "MarketWatch (Dow Jones) RSS",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "NY Times Economy RSS",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Investing.com Türkiye RSS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Yahoo Finance (Wall Street) RSS": {
+      "main": [
+        [
+          {
+            "node": "Merge 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Investing.com Global RSS": {
+      "main": [
+        [
+          {
+            "node": "Merge 1",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "MarketWatch (Dow Jones) RSS": {
+      "main": [
+        [
+          {
+            "node": "Merge 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NY Times Economy RSS": {
+      "main": [
+        [
+          {
+            "node": "Merge 2",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge 1": {
+      "main": [
+        [
+          {
+            "node": "Merge 3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge 2": {
+      "main": [
+        [
+          {
+            "node": "Merge 3",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge 3": {
+      "main": [
+        [
+          {
+            "node": "Tüm Kaynakları Birleştir",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Investing.com Türkiye RSS": {
+      "main": [
+        [
+          {
+            "node": "Tüm Kaynakları Birleştir",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Tüm Kaynakları Birleştir": {
+      "main": [
+        [
+          {
+            "node": "Haberleri Filtrele & Düzenle",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Haberleri Filtrele & Düzenle": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTML & Word Dokümanı Hazırla": {
+      "main": [
+        [
+          {
+            "node": "Google Drive'da Word'e Çevir",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Drive'da Word'e Çevir": {
+      "main": [
+        [
+          {
+            "node": "Word (.docx) Olarak İndir",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Word (.docx) Olarak İndir": {
+      "main": [
+        [
+          {
+            "node": "E-Posta & Word Ekini Birleştir",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "E-Posta & Word Ekini Birleştir": {
+      "main": [
+        [
+          {
+            "node": "E-Posta ve Word Ekini Gönder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "HTML & Word Dokümanı Hazırla",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "staticData": null,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

@@ -1,0 +1,108 @@
+{
+  "name": "tablo dosya (BIST & Big Tech 6 Sütun Uyumlu)",
+  "description": null,
+  "active": false,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "node-manual-trigger",
+      "name": "1. Bilanço Yükle & Başlat"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.6-flash",
+        "options": {
+          "temperature": 0.1
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        240,
+        200
+      ],
+      "id": "node-gemini-model",
+      "name": "Google Gemini 3.6 Flash Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "<YOUR_CREDENTIAL_ID>",
+          "name": "<YOUR_GOOGLEPALMAPI_CREDENTIAL>"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Sana yüklenen Form 10-Q veya Finansal Rapor metnini incele.\nŞirketin en güncel çeyreğini (Örn: Q3 FY26), bir önceki çeyreğini (QoQ - Örn: Q2 FY26) ve geçen yılın aynı çeyreğini (YoY - Örn: Q3 FY25) tespit et.\n\nKESİNLİKLE SIFIR HALÜSİNASYONLA sadece aşağıdaki JSON formatında çıktı üret:\n\n```json\n{\n  \"sirketAdi\": \"Apple Inc. (AAPL)\",\n  \"donemGuncel\": \"Q3 FY26\",\n  \"donemOnceki\": \"Q2 FY26\",\n  \"donemGecenYil\": \"Q3 FY25\",\n  \"maliTakvimNotu\": \"Apple mali yılı 1 Ekimde başlar. Q3 FY26 dönemi, takvim yılındaki 29 Mart - 27 Haziran 2026 dönemini temsil eder.\",\n  \"metrics\": [\n    { \"cat\": \"Ana Finansallar\", \"name\": \"Toplam Net Satışlar (Hasılat)\", \"cur\": 109417, \"prev\": 111184, \"ly\": 94036, \"unit\": \"M$\" },\n    { \"cat\": \"Ana Finansallar\", \"name\": \"Ürün Satışları (Products)\", \"cur\": 78678, \"prev\": 80208, \"ly\": 66613, \"unit\": \"M$\" },\n    { \"cat\": \"Ana Finansallar\", \"name\": \"Hizmetler Geliri (Services)\", \"cur\": 30739, \"prev\": 30976, \"ly\": 27423, \"unit\": \"M$\" },\n    { \"cat\": \"Ana Finansallar\", \"name\": \"Brüt Kâr (Gross Margin)\", \"cur\": 54770, \"prev\": 54781, \"ly\": 43718, \"unit\": \"M$\" },\n    { \"cat\": \"Ana Finansallar\", \"name\": \"Faaliyet Kârı (Operating Income)\", \"cur\": 35695, \"prev\": 35885, \"ly\": 28202, \"unit\": \"M$\" },\n    { \"cat\": \"Ana Finansallar\", \"name\": \"Net Kâr (Net Income)\", \"cur\": 29789, \"prev\": 29578, \"ly\": 23434, \"unit\": \"M$\" },\n    { \"cat\": \"Ana Finansallar\", \"name\": \"Seyreltilmiş Hisse Başı Kâr (EPS)\", \"cur\": 2.02, \"prev\": 2.01, \"ly\": 1.57, \"unit\": \"$\" },\n    { \"cat\": \"Ürün Segmentleri\", \"name\": \"iPhone\", \"cur\": 54252, \"prev\": 56994, \"ly\": 44582, \"unit\": \"M$\" },\n    { \"cat\": \"Ürün Segmentleri\", \"name\": \"Hizmetler (Services)\", \"cur\": 30739, \"prev\": 30976, \"ly\": 27423, \"unit\": \"M$\" },\n    { \"cat\": \"Ürün Segmentleri\", \"name\": \"Mac\", \"cur\": 10352, \"prev\": 8399, \"ly\": 8046, \"unit\": \"M$\" },\n    { \"cat\": \"Ürün Segmentleri\", \"name\": \"Giyilebilir / Ev / Aksesuar\", \"cur\": 7883, \"prev\": 7901, \"ly\": 7404, \"unit\": \"M$\" },\n    { \"cat\": \"Ürün Segmentleri\", \"name\": \"iPad\", \"cur\": 6191, \"prev\": 6914, \"ly\": 6581, \"unit\": \"M$\" },\n    { \"cat\": \"Bölgesel Satışlar\", \"name\": \"Amerika Kıtası (Americas)\", \"cur\": 45781, \"prev\": 45093, \"ly\": 41198, \"unit\": \"M$\" },\n    { \"cat\": \"Bölgesel Satışlar\", \"name\": \"Avrupa (Europe)\", \"cur\": 29395, \"prev\": 28055, \"ly\": 24014, \"unit\": \"M$\" },\n    { \"cat\": \"Bölgesel Satışlar\", \"name\": \"Büyük Çin (Greater China)\", \"cur\": 18816, \"prev\": 20497, \"ly\": 15369, \"unit\": \"M$\" },\n    { \"cat\": \"Bölgesel Satışlar\", \"name\": \"Asya Pasifik Diğer\", \"cur\": 8871, \"prev\": 9138, \"ly\": 7673, \"unit\": \"M$\" },\n    { \"cat\": \"Bölgesel Satışlar\", \"name\": \"Japonya (Japan)\", \"cur\": 6554, \"prev\": 8401, \"ly\": 5782, \"unit\": \"M$\" },\n    { \"cat\": \"Sermaye Getirisi\", \"name\": \"Hisse Geri Alımları (Buybacks)\", \"cur\": 25800, \"prev\": 11000, \"ly\": 21000, \"unit\": \"M$\" },\n    { \"cat\": \"Sermaye Getirisi\", \"name\": \"Ödenen Temettüler (Dividends)\", \"cur\": 4000, \"prev\": 3800, \"ly\": 3900, \"unit\": \"M$\" }\n  ]\n}\n```"
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.4,
+      "position": [
+        240,
+        0
+      ],
+      "id": "node-ai-extractor",
+      "name": "2. AI Bilanço Analiz & Veri Çıkarıcı"
+    },
+    {
+      "parameters": {
+        "jsCode": "const inputItem = $input.first();\nlet raw = \"\";\n\nif (inputItem && inputItem.json) {\n  raw = inputItem.json.text || inputItem.json.output || JSON.stringify(inputItem.json);\n}\n\nfunction extractJson(text) {\n  let first = text.indexOf('{');\n  let last = text.lastIndexOf('}');\n  if (first !== -1 && last !== -1 && last > first) {\n    try {\n      return JSON.parse(text.substring(first, last + 1));\n    } catch (e) {}\n  }\n  return null;\n}\n\nlet d = extractJson(String(raw)) || inputItem.json;\n\nfunction calcPct(c, p) {\n  if (!p || p === 0) return 'N/A';\n  const diff = ((c - p) / Math.abs(p)) * 100;\n  const sign = diff > 0 ? '+' : '';\n  return sign + diff.toFixed(1) + '%';\n}\n\nfunction getColor(str) {\n  if (str.startsWith('+')) return '#00875a';\n  if (str.startsWith('-')) return '#d32f2f';\n  return '#64748b';\n}\n\nconst sirket = d.sirketAdi || 'ŞİRKET FİNANSAL TABLOSU';\nconst donemGuncel = d.donemGuncel || 'Cari Çeyrek';\nconst donemOnceki = d.donemOnceki || 'Önceki Çeyrek (QoQ)';\nconst donemGecenYil = d.donemGecenYil || 'Geçen Yıl (YoY)';\nconst note = d.maliTakvimNotu || '*Tüm veriler resmi 10-Q mali tablolardan çekilmiştir.';\n\nlet tableRowsHtml = '';\nfor (const row of (d.metrics || [])) {\n  const yoy = calcPct(row.cur, row.ly);\n  const qoq = calcPct(row.cur, row.prev);\n  const u = row.unit ? ' ' + row.unit : '';\n  \n  tableRowsHtml += `\n    <tr style=\"border-bottom: 1px solid #f1f5f9;\">\n      <td style=\"padding: 10px 18px; font-weight: 700; color: #0f172a;\">${row.name}</td>\n      <td style=\"padding: 10px 14px; text-align: right; color: #475569;\">$${row.ly.toLocaleString()}${u}</td>\n      <td style=\"padding: 10px 14px; text-align: right; color: #475569;\">$${row.prev.toLocaleString()}${u}</td>\n      <td style=\"padding: 10px 14px; text-align: right; font-weight: 800; color: #c8102e; background-color: #fff1f2;\">$${row.cur.toLocaleString()}${u}</td>\n      <td style=\"padding: 10px 14px; text-align: right; font-weight: 800; color: ${getColor(yoy)};\">${yoy}</td>\n      <td style=\"padding: 10px 18px; text-align: right; font-weight: 800; color: ${getColor(qoq)};\">${qoq}</td>\n    </tr>\n  `;\n}\n\nconst htmlContent = `\n<div style=\"width: 1020px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; background: #ffffff;\">\n  <div style=\"background-color: #c8102e; color: #ffffff; padding: 16px 24px;\">\n    <span style=\"font-weight: 800; font-size: 18px; letter-spacing: 0.5px;\">${sirket.toUpperCase()}</span>\n  </div>\n  <table style=\"width: 100%; border-collapse: collapse; text-align: left; font-size: 13.5px; color: #1e293b;\">\n    <thead>\n      <tr style=\"background-color: #f8fafc; border-bottom: 2px solid #edf2f7; font-size: 11px; font-weight: 700; color: #64748b;\">\n        <th style=\"padding: 12px 18px;\">FİNANSAL KALEM / SEGMENT</th>\n        <th style=\"padding: 12px 14px; text-align: right;\">${donemGecenYil} (YoY)</th>\n        <th style=\"padding: 12px 14px; text-align: right;\">${donemOnceki} (QoQ)</th>\n        <th style=\"padding: 12px 14px; text-align: right; background-color: #fff1f2; color: #c8102e; font-weight: 800;\">${donemGuncel} (GÜNCEL)</th>\n        <th style=\"padding: 12px 14px; text-align: right;\">YILLIK DEĞİŞİM (%)</th>\n        <th style=\"padding: 12px 18px; text-align: right;\">ÇEYREKLİK DEĞİŞİM (%)</th>\n      </tr>\n    </thead>\n    <tbody>\n      ${tableRowsHtml}\n    </tbody>\n  </table>\n  <div style=\"background-color: #ffffff; padding: 12px 24px; border-top: 1px solid #f1f5f9; font-size: 11px; color: #94a3b8; display: flex; justify-content: space-between;\">\n    <span>Kaynak: Resmi Form 10-Q Bildirimi</span>\n    <span>${note}</span>\n  </div>\n</div>\n`;\n\nconst svgHeight = 750;\nconst svg = `\n<svg width=\"1020\" height=\"${svgHeight}\" viewBox=\"0 0 1020 ${svgHeight}\" xmlns=\"http://www.w3.org/2000/svg\">\n  <foreignObject width=\"100%\" height=\"100%\">\n    <div xmlns=\"http://www.w3.org/1999/xhtml\">\n      ${htmlContent}\n    </div>\n  </foreignObject>\n</svg>\n`;\n\nconst binaryData = Buffer.from(svg, 'utf-8').toString('base64');\nlet cleanName = sirket.toLowerCase().replace(/[^a-z0-9]/g, '_');\n\nreturn [{\n  json: {\n    status: 'success',\n    sirket: sirket,\n    htmlTable: htmlContent,\n    fileName: cleanName + '_mali_tablo.svg'\n  },\n  binary: {\n    image: {\n      data: binaryData,\n      mimeType: 'image/svg+xml',\n      fileName: cleanName + '_mali_tablo.svg',\n      fileExtension: 'svg'\n    }\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        0
+      ],
+      "id": "node-code-engine",
+      "name": "3. 6 Sütunlu Kart & Tablo Motoru"
+    }
+  ],
+  "connections": {
+    "1. Bilanço Yükle & Başlat": {
+      "main": [
+        [
+          {
+            "node": "2. AI Bilanço Analiz & Veri Çıkarıcı",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. AI Bilanço Analiz & Veri Çıkarıcı": {
+      "main": [
+        [
+          {
+            "node": "3. 6 Sütunlu Kart & Tablo Motoru",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini 3.6 Flash Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "2. AI Bilanço Analiz & Veri Çıkarıcı",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": null
+}
